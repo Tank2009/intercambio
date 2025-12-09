@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Intercambio Aleatorio xd</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      max-width: 900px;
+      margin: 20px auto;
+      padding: 16px;
+      border-radius: 16px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.1);
+    }
+    h1, h2 {
+      text-align: center;
+    }
+    textarea {
+      width: 100%;
+      min-height: 200px;
+      padding: 8px;
+      box-sizing: border-box;
+      font-family: inherit;
+    }
+    button {
+      padding: 10px 18px;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+      font-size: 14px;
+      margin-top: 8px;
+    }
+    button:hover {
+      filter: brightness(1.05);
+    }
+    .primary {
+      background: #2563eb;
+      color: white;
+    }
+    .secondary {
+      background: #e5e7eb;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 16px;
+      font-size: 14px;
+    }
+    th, td {
+      border: 1px solid #e5e7eb;
+      padding: 6px 8px;
+      vertical-align: top;
+    }
+    th {
+      background: #f3f4f6;
+    }
+    input.link {
+      width: 100%;
+      font-size: 12px;
+      padding: 4px;
+      box-sizing: border-box;
+    }
+    .info {
+      font-size: 13px;
+      color: #4b5563;
+      margin-bottom: 8px;
+    }
+    .card {
+      border-radius: 12px;
+      padding: 16px;
+      background: #f9fafb;
+      margin-top: 16px;
+    }
+  </style>
+</head>
+<body>
+  <!-- MODO ORGANIZADOR (sin parámetro) -->
+  <div id="setup">
+    <h1>Intercambio Aleatorio 🎁</h1>
+    <p class="info">
+      Escribe los nombres de todos los participantes, uno por línea.  
+      Después haz clic en <strong>“Generar enlaces”</strong> y envía a cada persona sólo su enlace.  
+      Mientras tú no abras los enlaces, no sabrás a quién le tocó quién 😉.
+    </p>
+    <label for="nombres"><strong>Nombres de participantes (uno por renglón):</strong></label>
+    <textarea id="nombres" placeholder="Ejemplo:
+Ana
+Luis
+Edith
+Tito
+..."></textarea>
+    <br>
+    <button class="primary" id="btnGenerar">Generar enlaces</button>
+
+    <div id="resultado" class="card" style="display:none;">
+      <h2>Enlaces para enviar</h2>
+      <p class="info">
+        Copia y envía a cada persona <strong>solo el enlace que le corresponde</strong>.  
+        No abras los enlaces si no quieres saber el resultado.
+      </p>
+      <table>
+        <thead>
+          <tr>
+            <th>Participante</th>
+            <th>Enlace único</th>
+          </tr>
+        </thead>
+        <tbody id="tablaEnlaces"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- MODO PARTICIPANTE (cuando viene ?d= en la URL) -->
+  <div id="view" style="display:none;">
+    <h1>Intercambio 🎁</h1>
+    <div class="card" id="mensajeParticipante">
+      <!-- Se llena con JS -->
+    </div>
+    <button class="secondary" onclick="window.location.href = window.location.pathname;">
+      Volver a la pantalla de organizador
+    </button>
+  </div>
+
+  <script>
+    // ✅ PON AQUÍ LA URL DONDE SUBAS ESTE ARCHIVO
+    // Ejemplo: const BASE_URL = "https://tuusuario.github.io/intercambio.html";
+    const BASE_URL = "https://TU-DOMINIO-O-PAGINA/intercambio.html"; // <-- cámbiala cuando lo publiques
+
+    function crearDerangement(nombres) {
+      const n = nombres.length;
+      if (n < 2) return null;
+      const indices = Array.from({ length: n }, (_, i) => i);
+      let perm;
+      let intentos = 0;
+      do {
+        intentos++;
+        perm = indices.slice();
+        // Fisher–Yates shuffle
+        for (let i = n - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [perm[i], perm[j]] = [perm[j], perm[i]];
+        }
+        // Si hay alguien que se tocó a sí mismo, repetir
+        if (intentos > 1000) break;
+      } while (perm.some((p, i) => p === i));
+
+      if (perm.some((p, i) => p === i)) {
+        return null; // No se logró (caso muy raro)
+      }
+      return perm.map(i => nombres[i]);
+    }
+
+    function modoParticipante(datos) {
+      const setup = document.getElementById("setup");
+      const view = document.getElementById("view");
+      const mensajeDiv = document.getElementById("mensajeParticipante");
+
+      setup.style.display = "none";
+      view.style.display = "block";
+
+      let contenido = "<p>Este enlace es para: <strong>" + datos.participante +
+                      "</strong></p><p>En el intercambio te tocó:</p>" +
+                      "<h2>" + datos.destino + "</h2>";
+
+      contenido += "<p class='info'>Guarda el nombre o toma una captura, " +
+                   "porque si cierras esta página tendrás que pedir de nuevo el enlace al organizador.</p>";
+
+      mensajeDiv.innerHTML = contenido;
+    }
+
+    function iniciar() {
+      const params = new URLSearchParams(window.location.search);
+      const d = params.get("d");
+
+      if (d) {
+        // MODO PARTICIPANTE
+        try {
+          const json = atob(d);
+          const datos = JSON.parse(json);
+          if (datos && datos.participante && datos.destino) {
+            modoParticipante(datos);
+            return;
+          }
+        } catch (e) {
+          console.error(e);
+        }
+        alert("Enlace inválido o dañado. Pídele al organizador que te envíe uno nuevo.");
+        return;
+      }
+
+      // MODO ORGANIZADOR
+      const btn = document.getElementById("btnGenerar");
+      const txtNombres = document.getElementById("nombres");
+      const resultadoDiv = document.getElementById("resultado");
+      const tablaBody = document.getElementById("tablaEnlaces");
+
+      btn.addEventListener("click", () => {
+        let nombres = txtNombres.value
+          .split("\n")
+          .map(x => x.trim())
+          .filter(x => x.length > 0);
+
+        // Quitar duplicados
+        nombres = [...new Set(nombres)];
+
+        if (nombres.length < 2) {
+          alert("Necesitas al menos 2 participantes.");
+          return;
+        }
+
+        const asignados = crearDerangement(nombres);
+        if (!asignados) {
+          alert("No se pudo generar el sorteo. Intenta de nuevo.");
+          return;
+        }
+
+        tablaBody.innerHTML = "";
+
+        // 🔗 BASE PARA LOS ENLACES
+        // Si definiste BASE_URL (https://...), se usa esa siempre.
+        // Si la dejas vacía, usará la URL actual (útil cuando ya está en un servidor).
+        const base =
+          (BASE_URL && BASE_URL.trim() !== "" && BASE_URL.trim() !== "https://TU-DOMINIO-O-PAGINA/intercambio.html")
+            ? BASE_URL.trim()
+            : window.location.origin + window.location.pathname.split("#")[0].split("?")[0];
+
+        nombres.forEach((nombre, idx) => {
+          const destino = asignados[idx];
+          const datos = { participante: nombre, destino: destino };
+          const b64 = btoa(JSON.stringify(datos));
+          const link = base + "?d=" + encodeURIComponent(b64);
+
+          const tr = document.createElement("tr");
+
+          const tdNombre = document.createElement("td");
+          tdNombre.textContent = nombre;
+
+          const tdLink = document.createElement("td");
+          const input = document.createElement("input");
+          input.type = "text";
+          input.className = "link";
+          input.value = link;
+          input.readOnly = true;
+          input.addEventListener("focus", () => input.select());
+          tdLink.appendChild(input);
+
+          tr.appendChild(tdNombre);
+          tr.appendChild(tdLink);
+          tablaBody.appendChild(tr);
+        });
+
+        resultadoDiv.style.display = "block";
+      });
+    }
+
+    document.addEventListener("DOMContentLoaded", iniciar);
+  </script>
+</body>
+</html>
